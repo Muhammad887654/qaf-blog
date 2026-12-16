@@ -4,14 +4,26 @@
   "private": true,
   "description": "Qolbu Action Forum blog with account profiles and private member posts",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "native:sync:android": "node scripts/check-native-server.cjs && cap sync android",
+    "native:sync:ios": "node scripts/check-native-server.cjs && cap sync ios",
+    "native:open:android": "cap open android",
+    "native:open:ios": "cap open ios"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1",
     "dotenv": "^16.4.7",
     "express": "^4.21.0",
     "multer": "^2.5.0"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.1",
+    "typescript": "^7.0.2"
   }
 }
