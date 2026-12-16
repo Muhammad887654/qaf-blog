@@ -22,19 +22,28 @@
 
         function renderDailyQuote(){
           var quoteText=document.getElementById('daily-quote-text');
-          if(!quoteText) return;
+          var loginQuote=document.getElementById('login-daily-quote');
+          if(!quoteText && !loginQuote) return;
           var today=new Date();
           var year=today.getFullYear();
           var month=today.getMonth();
           var day=today.getDate();
           var dayNumber=Math.floor(Date.UTC(year,month,day)/86400000);
-          quoteText.textContent=dailyQuotes[dayNumber%dailyQuotes.length];
-          document.getElementById('daily-quote-author').textContent='Refleksi QAF';
-          document.getElementById('daily-quote-date').textContent=today.toLocaleDateString('id-ID',{
+          var quote=dailyQuotes[dayNumber%dailyQuotes.length];
+          var date=today.toLocaleDateString('id-ID',{
             day:'numeric',
             month:'long',
             year:'numeric'
           });
+          if(quoteText){
+            quoteText.textContent=quote;
+            document.getElementById('daily-quote-author').textContent='Refleksi QAF';
+            document.getElementById('daily-quote-date').textContent=date;
+          }
+          if(loginQuote){
+            loginQuote.textContent=quote;
+            document.getElementById('login-daily-date').textContent=date;
+          }
         }
 
         if(!loginForm){
@@ -238,6 +247,37 @@
             });
           });
         });
+
+        var deferredInstallPrompt=null;
+        var installButton=document.getElementById('install-app');
+        var iosInstallHelp=document.getElementById('ios-install-help');
+        var iosDevice=/iPad|iPhone|iPod/.test(navigator.userAgent);
+        var standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;
+        if(!standalone && iosDevice && iosInstallHelp) iosInstallHelp.hidden=false;
+        window.addEventListener('beforeinstallprompt',function(event){
+          event.preventDefault();
+          deferredInstallPrompt=event;
+          if(installButton) installButton.hidden=false;
+        });
+        if(installButton){
+          installButton.addEventListener('click',async function(){
+            if(!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt=null;
+            installButton.hidden=true;
+          });
+        }
+        window.addEventListener('appinstalled',function(){
+          if(installButton) installButton.hidden=true;
+          if(iosInstallHelp) iosInstallHelp.hidden=true;
+        });
+
+        if('serviceWorker' in navigator){
+          navigator.serviceWorker.register('/sw.js').catch(function(error){
+            console.error('Service worker registration failed.',error);
+          });
+        }
 
         renderDailyQuote();
         apiRequest('/api/me')
