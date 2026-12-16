@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'qaf-blog-v1';
+const CACHE_NAME = 'qaf-blog-v2';
 const APP_SHELL = [
   '/',
   '/login',

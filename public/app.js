@@ -46,6 +46,24 @@
           }
         }
 
+        document.querySelectorAll('.tabs button').forEach(function(button){
+          button.addEventListener('click',function(){
+            document.querySelectorAll('.tabs button').forEach(function(tab){
+              tab.setAttribute('aria-pressed',String(tab===button));
+            });
+            var category=button.dataset.k;
+            document.querySelectorAll('#tulisan article').forEach(function(article){
+              article.hidden=!(category==='semua'||article.dataset.k===category);
+            });
+          });
+        });
+
+        if('serviceWorker' in navigator){
+          navigator.serviceWorker.register('/sw.js').catch(function(error){
+            console.error('Service worker registration failed.',error);
+          });
+        }
+
         if(!loginForm){
           renderDailyQuote();
           return;
@@ -236,18 +254,6 @@
           }
         });
 
-        document.querySelectorAll('.tabs button').forEach(function(button){
-          button.addEventListener('click',function(){
-            document.querySelectorAll('.tabs button').forEach(function(tab){
-              tab.setAttribute('aria-pressed',String(tab===button));
-            });
-            var category=button.dataset.k;
-            document.querySelectorAll('#tulisan article').forEach(function(article){
-              article.hidden=!(category==='semua'||article.dataset.k===category);
-            });
-          });
-        });
-
         var deferredInstallPrompt=null;
         var installButton=document.getElementById('install-app');
         var iosInstallHelp=document.getElementById('ios-install-help');
@@ -272,12 +278,6 @@
           if(installButton) installButton.hidden=true;
           if(iosInstallHelp) iosInstallHelp.hidden=true;
         });
-
-        if('serviceWorker' in navigator){
-          navigator.serviceWorker.register('/sw.js').catch(function(error){
-            console.error('Service worker registration failed.',error);
-          });
-        }
 
         renderDailyQuote();
         apiRequest('/api/me')
