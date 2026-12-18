@@ -498,6 +498,126 @@
             margin:0
           }
 
+          #dokumentasi-qaf{
+            padding-top:44px
+          }
+
+          .qaf-report-card{
+            display:grid;
+            grid-template-columns:minmax(0,1fr) auto;
+            align-items:center;
+            gap:24px;
+            background:var(--surface);
+            border:1px solid var(--line);
+            border-left:8px solid var(--gold);
+            border-radius:16px;
+            padding:24px;
+            margin:18px 0 34px
+          }
+
+          .qaf-report-card h3{
+            font-size:1.35rem;
+            margin-bottom:8px
+          }
+
+          .qaf-report-card p{
+            margin:8px 0
+          }
+
+          .qaf-report-actions{
+            display:grid;
+            gap:10px;
+            min-width:170px
+          }
+
+          .qaf-report-actions .btn{
+            text-align:center
+          }
+
+          .qaf-subheading{
+            font-size:1.35rem;
+            margin:30px 0 14px
+          }
+
+          .qaf-gallery{
+            display:grid;
+            grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+            gap:18px
+          }
+
+          .qaf-gallery figure{
+            min-width:0;
+            margin:0;
+            overflow:hidden;
+            background:var(--surface);
+            border:1px solid var(--line);
+            border-radius:16px
+          }
+
+          .qaf-gallery img{
+            width:100%;
+            height:320px;
+            display:block;
+            object-fit:cover;
+            background:#e8eee9
+          }
+
+          .qaf-posters img{
+            object-position:top
+          }
+
+          .qaf-poster-wrap{
+            position:relative;
+            overflow:hidden
+          }
+
+          .qaf-collaboration-label{
+            position:absolute;
+            left:14px;
+            right:14px;
+            bottom:14px;
+            padding:10px 12px;
+            border:2px solid rgba(255,255,255,.72);
+            border-radius:12px;
+            background:rgba(18,53,36,.94);
+            color:#fff;
+            text-align:center;
+            box-shadow:0 8px 24px rgba(0,0,0,.22);
+            font-family:"Bricolage Grotesque","Segoe UI",sans-serif
+          }
+
+          .qaf-collaboration-label span,
+          .qaf-collaboration-label strong{
+            display:block
+          }
+
+          .qaf-collaboration-label span{
+            font-size:.78rem;
+            letter-spacing:.08em;
+            text-transform:uppercase
+          }
+
+          .qaf-collaboration-label strong{
+            color:#f6c84a;
+            font-size:1rem;
+            line-height:1.25
+          }
+
+          .qaf-gallery figcaption{
+            padding:18px
+          }
+
+          .qaf-gallery figcaption h3{
+            font-size:1.15rem;
+            margin-bottom:8px
+          }
+
+          .qaf-gallery figcaption p{
+            margin:7px 0 0;
+            color:var(--muted);
+            font-size:.95rem
+          }
+
           .account-section{
             background:var(--surface);
             border:1px solid var(--line);
@@ -645,4 +765,10 @@
                 grid-template-columns:1fr;
                 gap:20px;
                 padding:22px
+              }.qaf-report-card{
+                grid-template-columns:1fr
+              }.qaf-report-actions{
+                grid-template-columns:1fr 1fr
+              }.qaf-gallery img{
+                height:280px
               }}

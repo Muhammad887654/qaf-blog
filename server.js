@@ -42,7 +42,13 @@ const publicFiles = new Map([
   ['/berbagi/app.js', 'berbagi/app.js'],
   ['/berbagi/style.css', 'berbagi/style.css'],
   ['/berbagi/logo.png', 'berbagi/logo.png'],
-  ['/berbagi/qris-qaf.jpg', 'berbagi/qris-qaf.jpg']
+  ['/berbagi/qris-qaf.jpg', 'berbagi/qris-qaf.jpg'],
+  ['/qaf-dokumentasi/LAPORAN-QAF.pdf', 'qaf-dokumentasi/LAPORAN-QAF.pdf'],
+  ['/qaf-dokumentasi/poster-talkshow.jpg', 'qaf-dokumentasi/poster-talkshow.jpg'],
+  ['/qaf-dokumentasi/foto-talkshow.jpg', 'qaf-dokumentasi/foto-talkshow.jpg'],
+  ['/qaf-dokumentasi/poster-journey.jpg', 'qaf-dokumentasi/poster-journey.jpg'],
+  ['/qaf-dokumentasi/foto-journey.jpg', 'qaf-dokumentasi/foto-journey.jpg'],
+  ['/qaf-dokumentasi/poster-ruang-pulang.jpg', 'qaf-dokumentasi/poster-ruang-pulang.jpg']
 ]);
 const sessionCookie = 'qaf_session';
 const sessionDuration = 24 * 60 * 60 * 1000;
