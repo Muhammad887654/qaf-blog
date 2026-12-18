@@ -11,6 +11,26 @@ Blog QAF with email/password registration, account profiles, and private member 
 5. Choose **Masuk dan Berkaryalah** to open the separate <http://localhost:3000/login> page.
 6. On the login page, choose **Buat akun baru** and use a password with at least 10 characters.
 
+## Install on Android or iOS
+
+The QAF Blog is an installable Progressive Web App (PWA):
+
+- Android/Chrome: open the site, then choose **Pasang aplikasi** or use the browser menu **Install app**.
+- iPhone/iPad/Safari: open the site, choose **Share**, then **Add to Home Screen**.
+- Installed apps open full-screen and the login page keeps the QAF logo and daily quote.
+
+## Native Android and iOS apps
+
+The Android and iOS projects wrap the hosted QAF Blog, including its login and API. Deploy this Node.js app to an HTTPS host with persistent storage first; native apps cannot use the development server's `localhost` URL. Set `QAF_SERVER_URL` to that public origin before syncing:
+
+```powershell
+$env:QAF_SERVER_URL = "https://your-qaf-domain.example"
+npm run native:sync:android
+npm run native:open:android
+```
+
+Open the iOS project with `npm run native:open:ios` on macOS with Xcode installed. Android builds require Android Studio and its SDK. The native wrapper requires HTTPS and does not bundle backend credentials or user data.
+
 The home page links to the local QAF Berbagi interface at <http://localhost:3000/berbagi/>. Its campaign, donation, and treasurer API runs in this server and uses Supabase.
 
 ## Configure QAF Berbagi

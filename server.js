@@ -32,6 +32,10 @@ const publicFiles = new Map([
   ['/audio/profil-qaf-07.mp3', 'audio/profil-qaf-07.mp3'],
   ['/audio/profil-qaf-08.mp3', 'audio/profil-qaf-08.mp3'],
   ['/audio/profil-qaf-09.mp3', 'audio/profil-qaf-09.mp3'],
+  ['/manifest.webmanifest', 'manifest.webmanifest'],
+  ['/sw.js', 'sw.js'],
+  ['/icons/qaf-192.png', 'icons/qaf-192.png'],
+  ['/icons/qaf-512.png', 'icons/qaf-512.png'],
   ['/styles.css', 'styles.css'],
   ['/app.js', 'app.js'],
   ['/berbagi', 'berbagi/index.html'],
@@ -392,7 +396,9 @@ async function handleRequest(request, response) {
       '.js': 'text/javascript; charset=utf-8',
       '.mp3': 'audio/mpeg',
       '.png': 'image/png',
-      '.jpg': 'image/jpeg'
+      '.jpg': 'image/jpeg',
+      '.webmanifest': 'application/manifest+json',
+      '.json': 'application/json'
     };
     const content = await fs.readFile(filePath);
     response.writeHead(200, {

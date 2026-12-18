@@ -744,8 +744,116 @@
           .my-posts article p{
             white-space:pre-wrap
           }
+
+          .login-shell{
+            display:grid;
+            grid-template-columns:minmax(220px,.75fr) minmax(320px,1.25fr);
+            gap:32px;
+            align-items:center
+          }
+
+          .login-identity{
+            min-height:520px;
+            display:flex;
+            flex-direction:column;
+            justify-content:center;
+            align-items:center;
+            text-align:center;
+            padding:32px 28px;
+            border-radius:18px;
+            background:var(--deep);
+            color:var(--on-deep)
+          }
+
+          .login-logo{
+            width:min(220px,70%);
+            border-radius:28px;
+            background:#fff;
+            padding:10px;
+            box-shadow:0 12px 32px rgba(0,0,0,.18)
+          }
+
+          .login-kicker{
+            color:var(--gold);
+            margin:20px 0 8px;
+            font:800 .78rem "Bricolage Grotesque",sans-serif;
+            letter-spacing:.12em
+          }
+
+          .login-quote{
+            margin:8px 0 0;
+            max-width:24em
+          }
+
+          .login-quote p{
+            margin:0 0 10px;
+            font-size:1.08rem
+          }
+
+          .login-quote footer{
+            color:#c9dccd;
+            background:none;
+            padding:0;
+            margin:0;
+            font:600 .88rem "Bricolage Grotesque",sans-serif
+          }
+
+          .login-panel{
+            min-width:0
+          }
+
+          .install-app{
+            margin-top:14px
+          }
+
+          .ios-install-help{
+            max-width:560px;
+            margin-top:10px
+          }
           
           @media(max-width:720px){
+            body{
+              font-size:16px
+            }
+            main{
+              padding:0 12px
+            }
+            .bar{
+              padding:8px 12px
+            }
+            .account-section{
+              padding:14px;
+              margin:12px 0;
+              border-radius:12px
+            }
+            .login-shell{
+              grid-template-columns:1fr;
+              gap:18px
+            }
+            .login-identity{
+              min-height:0;
+              padding:22px 18px
+            }
+            .login-logo{
+              width:120px
+            }
+            .login-kicker{
+              margin-top:12px
+            }
+            .login-quote p{
+              font-size:.98rem
+            }
+            .account-form input,.account-form textarea,.account-form select{
+              font-size:16px
+            }
+            .account-actions{
+              display:grid;
+              grid-template-columns:1fr
+            }
+            .account-actions .btn{
+              width:100%;
+              text-align:center
+            }
             .hero .in{
                 grid-template-columns:1fr;
                 padding-top:32px
