@@ -59,27 +59,6 @@ BEGIN
 END
 $$;
 
-ALTER TABLE public.campaigns ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.donations ENABLE ROW LEVEL SECURITY;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1
-    FROM pg_policies
-    WHERE schemaname = 'public'
-      AND tablename = 'campaigns'
-      AND policyname = 'Public can read active campaigns'
-  ) THEN
-    CREATE POLICY "Public can read active campaigns"
-      ON public.campaigns
-      FOR SELECT
-      TO anon, authenticated
-      USING (active = TRUE);
-  END IF;
-END
-$$;
-
 INSERT INTO campaigns (slug, title, category, summary, description, target)
 VALUES
   ('gmmk-masjid-kampus', 'Memakmurkan Masjid Kampus (GMMK)', 'Aksi nyata', 'Subuh berjamaah, logistik Jumat, dan kajian interaktif.', 'Gerakan Memakmurkan Masjid Kampus mengajak subuh berjamaah, menyiapkan kebutuhan Jumatan, dan menghidupkan kajian di masjid kampus.', 5000000),
