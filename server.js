@@ -1,5 +1,6 @@
 'use strict';
 
+require('dotenv').config({ path: '.env.local' });
 require('dotenv').config();
 
 const crypto = require('node:crypto');
@@ -8,6 +9,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const express = require('express');
+const { clerkMiddleware } = require('@clerk/express');
 const berbagiApi = require('./berbagi-api');
 
 const scrypt = promisify(crypto.scrypt);
@@ -366,6 +368,9 @@ app.use((request, response, next) => {
   response.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
+if (process.env.CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY) {
+  app.use(clerkMiddleware());
+}
 app.use(berbagiApi);
 app.use((request, response) => {
   handleRequest(request, response);

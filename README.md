@@ -31,12 +31,12 @@ npm run native:open:android
 
 Open the iOS project with `npm run native:open:ios` on macOS with Xcode installed. Android builds require Android Studio and its SDK. The native wrapper requires HTTPS and does not bundle backend credentials or user data.
 
-The home page links to the local QAF Berbagi interface at <http://localhost:3000/berbagi/>. Its campaign, donation, and treasurer API runs in this server and uses Supabase.
+The home page links to the local QAF Berbagi interface at <http://localhost:3000/berbagi/>. Its campaign, donation, and treasurer API runs in this server and uses Neon PostgreSQL.
 
 ## Configure QAF Berbagi
 
-1. Create a Supabase project and run [`db/qaf-berbagi-schema.sql`](./db/qaf-berbagi-schema.sql) in its SQL Editor to create the campaign and donation tables and sample campaigns.
-2. Copy `.env.example` to `.env`. Set `SUPABASE_URL`, the server-only `SUPABASE_SERVICE_ROLE_KEY`, and a long random `ADMIN_KEY`. `BANK_INFO` is optional and only adds bank-transfer details alongside the existing QAF QRIS code. Never expose the service-role key in frontend code or commit `.env`.
+1. Create a Neon project and run [`db/qaf-berbagi-schema.sql`](./db/qaf-berbagi-schema.sql) in its SQL Editor to create the campaign and donation tables and sample campaigns.
+2. Copy `.env.example` to `.env.local`. Set the Neon `DATABASE_URL`, Resend and Clerk values as needed, and a long random `ADMIN_KEY`. `BANK_INFO` is optional and only adds bank-transfer details alongside the existing QAF QRIS code. Never expose secret keys in frontend code or commit `.env.local`.
 3. Run `npm install` and restart with `npm start`.
 4. Open <http://localhost:3000/berbagi/>. Use <http://localhost:3000/berbagi/admin.html> for the treasurer panel.
 

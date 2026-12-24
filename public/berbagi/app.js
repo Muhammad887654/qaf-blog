@@ -88,8 +88,8 @@ const QAF = (() => {
           <p id="msg" role="status"></p>
         `
         : `<p class="mu">${config.bank
-          ? 'QRIS tersedia, tetapi pengiriman donasi belum aktif. Server memerlukan Supabase secret/service-role key.'
-          : 'Donasi belum aktif karena konfigurasi rekening dan Supabase server belum lengkap.'}</p>`;
+          ? 'QRIS tersedia, tetapi pengiriman donasi belum aktif. Server memerlukan konfigurasi DATABASE_URL Neon.'
+          : 'Donasi belum aktif karena konfigurasi rekening dan DATABASE_URL Neon server belum lengkap.'}</p>`;
 
       document.title = `${campaign.title} – QAF Berbagi`;
       main.innerHTML = `

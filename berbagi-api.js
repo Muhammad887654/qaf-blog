@@ -6,6 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
+const { Pool } = require('@neondatabase/serverless');
 
 const router = express.Router();
 const uploadDirectory = path.join(__dirname, 'uploads');
@@ -30,76 +31,74 @@ const upload = multer({
   }
 });
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const supabaseConfigured = Boolean(supabaseUrl && serviceRoleKey);
-const supabaseWriteConfigured = (() => {
-  if (!serviceRoleKey) return false;
-  if (serviceRoleKey.startsWith('sb_secret_')) return true;
-  if (!serviceRoleKey.startsWith('eyJ')) return false;
+const databaseUrl = process.env.DATABASE_URL;
+const neonConfigured = Boolean(databaseUrl);
+const neonPool = neonConfigured ? new Pool({ connectionString: databaseUrl }) : null;
 
-  try {
-    const claims = JSON.parse(Buffer.from(serviceRoleKey.split('.')[1], 'base64url').toString('utf8'));
-    return claims.role === 'service_role';
-  } catch {
-    return false;
+function eqValue(value) {
+  return typeof value === 'string' && value.startsWith('eq.') ? value.slice(3) : value;
+}
+
+async function neonRequest(table, query = {}, options = {}) {
+  if (!neonPool) throw new Error('DATABASE_URL belum dikonfigurasi.');
+
+  if (options.method === 'POST') {
+    const rows = Array.isArray(options.body) ? options.body : [options.body];
+    if (!rows.length) return [];
+    const columns = Object.keys(rows[0]);
+    const values = [];
+    const placeholders = rows.map((row, rowIndex) => {
+      const offset = rowIndex * columns.length;
+      columns.forEach((column) => values.push(row[column]));
+      return `(${columns.map((_, index) => `$${offset + index + 1}`).join(', ')})`;
+    });
+    await neonPool.query(
+      `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${placeholders.join(', ')}`,
+      values
+    );
+    return [];
   }
-})();
 
-async function supabaseRequest(table, query = {}, options = {}) {
-  const url = new URL(`/rest/v1/${table}`, supabaseUrl);
-  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-
-  const headers = {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
-    Accept: 'application/json'
-  };
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (options.prefer) headers.Prefer = options.prefer;
-
-  const response = await fetch(url, {
-    method: options.method || 'GET',
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body)
-  });
-  const content = await response.text();
-  let data = null;
-  if (content) {
-    try {
-      data = JSON.parse(content);
-    } catch {
-      throw new Error(`Supabase returned an invalid response (HTTP ${response.status}).`);
-    }
+  if (options.method === 'PATCH') {
+    const id = eqValue(query.id);
+    const columns = Object.keys(options.body);
+    const values = Object.values(options.body);
+    const assignments = columns.map((column, index) => `${column} = $${index + 1}`);
+    await neonPool.query(`UPDATE ${table} SET ${assignments.join(', ')} WHERE id = $${columns.length + 1}`, [...values, id]);
+    return [];
   }
-  if (!response.ok) {
-    throw new Error(data?.message || `Supabase request failed (HTTP ${response.status}).`);
+
+  const conditions = [];
+  const values = [];
+  for (const [column, rawValue] of Object.entries(query)) {
+    if (['select', 'order', 'limit'].includes(column)) continue;
+    values.push(eqValue(rawValue));
+    conditions.push(`${column} = $${values.length}`);
   }
-  return data;
+  let sql;
+  if (table === 'donations' && query.select && query.select.includes('campaigns(title)')) {
+    sql = 'SELECT donations.*, campaigns.title FROM donations LEFT JOIN campaigns ON campaigns.id = donations.campaign_id';
+  } else {
+    sql = `SELECT * FROM ${table}`;
+  }
+  if (conditions.length) sql += ` WHERE ${conditions.join(' AND ')}`;
+  if (query.order) {
+    const [column, direction = 'asc'] = query.order.split('.');
+    const qualifiedColumn = table === 'donations' && query.select && query.select.includes('campaigns(title)')
+      ? `donations.${column}`
+      : column;
+    sql += ` ORDER BY ${qualifiedColumn} ${direction.toLowerCase() === 'desc' ? 'DESC' : 'ASC'}`;
+  }
+  if (query.limit) sql += ` LIMIT ${Number.parseInt(query.limit, 10)}`;
+  return (await neonPool.query(sql, values)).rows;
 }
 
 router.use('/api/admin', express.json({ limit: '32kb' }));
 
-function requireSupabase(request, response, next) {
-  if (!supabaseConfigured) {
+function requireNeon(request, response, next) {
+  if (!neonConfigured) {
     response.status(503).json({
-      error: 'API QAF Berbagi belum dikonfigurasi. Isi SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY di file .env.'
-    });
-    return;
-  }
-  next();
-}
-
-function requireSupabaseWrite(request, response, next) {
-  if (!supabaseConfigured) {
-    response.status(503).json({
-      error: 'API QAF Berbagi belum dikonfigurasi. Isi SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY di file .env.'
-    });
-    return;
-  }
-  if (!supabaseWriteConfigured) {
-    response.status(503).json({
-      error: 'Operasi donasi dan bendahara memerlukan Supabase secret/service-role key di server.'
+      error: 'API QAF Berbagi belum dikonfigurasi. Isi DATABASE_URL Neon di file .env.local.'
     });
     return;
   }
@@ -128,7 +127,7 @@ function requireAdmin(request, response, next) {
 }
 
 async function getCampaignStatsMap() {
-  const donations = await supabaseRequest('donations', {
+  const donations = await neonRequest('donations', {
     select: 'campaign_id, amount',
     status: 'eq.verified'
   });
@@ -145,7 +144,7 @@ async function getCampaignStatsMap() {
 }
 
 async function getCampaigns() {
-  const campaigns = await supabaseRequest('campaigns', {
+  const campaigns = await neonRequest('campaigns', {
     select: '*',
     active: 'eq.true',
     order: 'id.desc'
@@ -166,11 +165,11 @@ function reportError(response, error) {
 router.get('/api/config', (request, response) => {
   response.json({
     bank: process.env.BANK_INFO || '',
-    donationEnabled: supabaseWriteConfigured
+    donationEnabled: neonConfigured
   });
 });
 
-router.get('/api/campaigns', requireSupabase, async (request, response) => {
+router.get('/api/campaigns', requireNeon, async (request, response) => {
   try {
     response.json(await getCampaigns());
   } catch (error) {
@@ -178,9 +177,9 @@ router.get('/api/campaigns', requireSupabase, async (request, response) => {
   }
 });
 
-router.get('/api/campaigns/:slug', requireSupabase, async (request, response) => {
+router.get('/api/campaigns/:slug', requireNeon, async (request, response) => {
   try {
-    const campaigns = await supabaseRequest('campaigns', {
+    const campaigns = await neonRequest('campaigns', {
       select: '*',
       slug: `eq.${request.params.slug}`,
       active: 'eq.true',
@@ -192,7 +191,7 @@ router.get('/api/campaigns/:slug', requireSupabase, async (request, response) =>
       return;
     }
 
-    const donations = await supabaseRequest('donations', {
+    const donations = await neonRequest('donations', {
       select: 'name, anonymous, amount, message, created_at',
       campaign_id: `eq.${campaign.id}`,
       status: 'eq.verified',
@@ -214,7 +213,7 @@ router.get('/api/campaigns/:slug', requireSupabase, async (request, response) =>
   }
 });
 
-router.post('/api/campaigns/:slug/donations', requireSupabaseWrite, (request, response, next) => {
+router.post('/api/campaigns/:slug/donations', requireNeon, (request, response, next) => {
   upload.single('proof')(request, response, (error) => {
     if (error) {
       response.status(error.status || (error.code === 'LIMIT_FILE_SIZE' ? 413 : 400))
@@ -228,7 +227,7 @@ router.post('/api/campaigns/:slug/donations', requireSupabaseWrite, (request, re
   let donationSaved = false;
   try {
     uploadedFile = request.file;
-    const campaigns = await supabaseRequest('campaigns', {
+    const campaigns = await neonRequest('campaigns', {
       select: 'id',
       slug: `eq.${request.params.slug}`,
       active: 'eq.true',
@@ -248,7 +247,7 @@ router.post('/api/campaigns/:slug/donations', requireSupabaseWrite, (request, re
       });
       return;
     }
-    await supabaseRequest('donations', {}, {
+    await neonRequest('donations', {}, {
       method: 'POST',
       prefer: 'return=minimal',
       body: [{
@@ -277,9 +276,9 @@ router.post('/api/campaigns/:slug/donations', requireSupabaseWrite, (request, re
   }
 });
 
-router.get('/api/admin/donations', requireAdmin, requireSupabaseWrite, async (request, response) => {
+router.get('/api/admin/donations', requireAdmin, requireNeon, async (request, response) => {
   try {
-    const data = await supabaseRequest('donations', {
+    const data = await neonRequest('donations', {
       select: '*, campaigns(title)',
       order: 'id.desc'
     });
@@ -292,13 +291,13 @@ router.get('/api/admin/donations', requireAdmin, requireSupabaseWrite, async (re
   }
 });
 
-router.patch('/api/admin/donations/:id', requireAdmin, requireSupabaseWrite, async (request, response) => {
+router.patch('/api/admin/donations/:id', requireAdmin, requireNeon, async (request, response) => {
   try {
     if (!['verified', 'rejected'].includes(request.body.status)) {
       response.status(400).json({ error: 'Status donasi tidak valid.' });
       return;
     }
-    await supabaseRequest('donations', { id: `eq.${request.params.id}` }, {
+    await neonRequest('donations', { id: `eq.${request.params.id}` }, {
       method: 'PATCH',
       prefer: 'return=minimal',
       body: { status: request.body.status }
@@ -309,7 +308,7 @@ router.patch('/api/admin/donations/:id', requireAdmin, requireSupabaseWrite, asy
   }
 });
 
-router.post('/api/admin/campaigns', requireAdmin, requireSupabaseWrite, async (request, response) => {
+router.post('/api/admin/campaigns', requireAdmin, requireNeon, async (request, response) => {
   const body = request.body;
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
@@ -321,7 +320,7 @@ router.post('/api/admin/campaigns', requireAdmin, requireSupabaseWrite, async (r
   }
 
   try {
-    await supabaseRequest('campaigns', {}, {
+    await neonRequest('campaigns', {}, {
       method: 'POST',
       prefer: 'return=minimal',
       body: [{
