@@ -11,15 +11,19 @@
   <link rel="apple-touch-icon" href="/berbagi/logo.png">
   <title>Masuk – QAF Blog</title>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/styles.css?v=9">
 </head>
 <body>
   <header>
     <div class="bar">
       <a class="brand sans" href="/">QAF Blog</a>
-      <nav aria-label="Menu halaman masuk">
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-menu" aria-label="Buka menu">☰</button>
+      <nav id="main-menu" class="menu-panel" aria-label="Menu halaman masuk">
         <a href="/">Beranda</a>
-        <a href="/#tulisan">Tulisan</a>
+        <a href="/profil-qaf">Profil komunitas</a>
+        <a href="/#tim">Pengurus</a>
+        <a href="/#tulisan">Karya tulis</a>
+        <a href="/login">Masuk / akun</a>
       </nav>
     </div>
   </header>
@@ -45,6 +49,15 @@
             <input id="login-email" name="email" type="email" autocomplete="username" required>
             <label for="login-password">Kata sandi</label>
             <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required>
+            <div id="register-role-wrap" hidden>
+              <label for="register-role">Daftar sebagai</label>
+              <select id="register-role" name="role">
+                <option value="participant">Participant</option>
+                <option value="pengurus_umum">Pengurus umum</option>
+                <option value="ketua_divisi">Ketua divisi</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
             <div class="account-actions">
               <button id="login-submit" class="btn" type="submit">Masuk</button>
               <button id="register-button" class="btn secondary" type="button">Buat akun baru</button>
@@ -96,6 +109,46 @@
             </form>
             <h3 style="margin-top:24px">Tulisan Anda</h3>
             <div id="my-posts" class="my-posts" aria-live="polite"></div>
+
+            <section id="ibadah-section" class="ibadah-section" aria-labelledby="ibadah-title">
+              <div class="workspace-heading">
+                <div>
+                  <p class="workspace-kicker">CATATAN IBADAH PRIBADI</p>
+                  <h3 id="ibadah-title">Absensi & amalan</h3>
+                </div>
+                <span id="ibadah-hijri" class="role-badge"></span>
+              </div>
+
+              <div class="hijri-calendar">
+                <div class="hijri-calendar-head">
+                  <button id="hijri-prev" class="btn secondary" type="button" aria-label="Bulan Hijriah sebelumnya">‹</button>
+                  <div>
+                    <b id="hijri-month-title"></b>
+                    <small id="hijri-selected-gregorian" class="meta"></small>
+                  </div>
+                  <button id="hijri-next" class="btn secondary" type="button" aria-label="Bulan Hijriah berikutnya">›</button>
+                </div>
+                <div id="hijri-weekdays" class="hijri-weekdays" aria-hidden="true">
+                  <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                </div>
+                <div id="hijri-days" class="hijri-days" aria-label="Kalender Hijriah"></div>
+              </div>
+
+              <p id="ibadah-status" class="account-status" role="status"></p>
+              <div id="ibadah-list" class="ibadah-list"></div>
+              <p class="ibadah-disclaimer meta">Penetapan kalender Hijriah dapat berbeda menurut metode rukyat dan pemerintah setempat. Rujukan ibadah perlu dikaji pada sumber terpercaya; label “menurut riwayat” merujuk ringkasan referensi dan bukan terjemahan harfiah hadis.</p>
+            </section>
+
+            <section id="role-workspace" class="role-workspace" aria-labelledby="workspace-title">
+              <div class="workspace-heading">
+                <div>
+                  <p class="workspace-kicker">RUANG KERJA AKUN</p>
+                  <h3 id="workspace-title">Dasbor peran</h3>
+                </div>
+                <span id="role-badge" class="role-badge"></span>
+              </div>
+              <div id="workspace-content"></div>
+            </section>
           </div>
           <p id="login-status" class="account-status" role="status" aria-live="polite"></p>
         </div>
@@ -115,6 +168,6 @@
     </div>
   </footer>
 
-  <script src="/app.js?v=6" defer></script>
+  <script src="/app.js?v=9" defer></script>
 </body>
 </html>
