@@ -167,12 +167,34 @@ const QAF = (() => {
       donationsContainer.innerHTML = data.map((donation) => `
         <div class="card" style="margin-bottom:10px">
           <b>${esc(donation.name)}</b> · ${rp(donation.amount)} · ${esc(donation.title)} · <i>${donation.status}</i><br>
-          <a target="_blank" href="/api/admin/proof/${esc(donation.proof)}?key=${encodeURIComponent(keyInput.value)}">Lihat bukti</a>
+          <button type="button" class="proof-button" data-proof="${esc(donation.proof)}">Lihat bukti</button>
           ${donation.status === 'pending'
             ? ` <button type="button" onclick="QAF.setDonationStatus(${donation.id}, 'verified')">Verifikasi</button> <button type="button" onclick="QAF.setDonationStatus(${donation.id}, 'rejected')">Tolak</button>`
             : ''}
         </div>
       `).join('');
+      donationsContainer.querySelectorAll('.proof-button').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const proofWindow = window.open('about:blank', '_blank');
+          if (!proofWindow) {
+            alert('Izinkan popup untuk membuka bukti transfer.');
+            return;
+          }
+          proofWindow.opener = null;
+          try {
+            const response = await fetch(`/api/admin/proof/${encodeURIComponent(button.dataset.proof)}`, {
+              headers: { 'x-admin-key': keyInput.value }
+            });
+            if (!response.ok) throw new Error('Bukti transfer tidak dapat dibuka.');
+            const objectUrl = URL.createObjectURL(await response.blob());
+            proofWindow.location.href = objectUrl;
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 60 * 1000);
+          } catch (error) {
+            proofWindow.close();
+            alert(error.message || 'Bukti transfer tidak dapat dibuka.');
+          }
+        });
+      });
     }
 
     window.QAF = window.QAF || {};

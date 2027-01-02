@@ -1,0 +1,240 @@
+diff --git a/.env.example b/.env.example
+index 5b2eab3..35062b8 100644
+--- a/.env.example
++++ b/.env.example
+@@ -13,5 +13,8 @@ CLERK_PUBLISHABLE_KEY=pk_test_replace_with_your_publishable_key
+ CLERK_SECRET_KEY=sk_test_replace_with_your_secret_key
+ 
+ # Existing app settings
++NODE_ENV=development
++ADMIN_EMAILS=admin@example.com
++ADMIN_SIGNUP_CODE=replace-with-a-long-random-secret
+ ADMIN_KEY=replace-with-a-long-random-secret
+ BANK_INFO=Bank ... a.n. QAF UM Bandung, no. rek ...
+diff --git a/berbagi-api.js b/berbagi-api.js
+index 55e85ad..b15fbf9 100644
+--- a/berbagi-api.js
++++ b/berbagi-api.js
+@@ -111,6 +111,23 @@ function safeEqual(first, second) {
+   return firstBuffer.length === secondBuffer.length && crypto.timingSafeEqual(firstBuffer, secondBuffer);
+ }
+ 
++async function validImageSignature(filePath) {
++  const handle = await fs.open(filePath, 'r');
++  try {
++    const buffer = Buffer.alloc(12);
++    const result = await handle.read(buffer, 0, buffer.length, 0);
++    const bytes = buffer.subarray(0, result.bytesRead);
++    const png = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
++    const jpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
++    const webp = bytes.length >= 12 &&
++      bytes.toString('ascii', 0, 4) === 'RIFF' &&
++      bytes.toString('ascii', 8, 12) === 'WEBP';
++    return png || jpeg || webp;
++  } finally {
++    await handle.close();
++  }
++}
++
+ function requireAdmin(request, response, next) {
+   const configuredKey = process.env.ADMIN_KEY;
+   if (!configuredKey) {
+@@ -118,7 +135,7 @@ function requireAdmin(request, response, next) {
+     return;
+   }
+ 
+-  const submittedKey = request.get('x-admin-key') || request.query.key || '';
++  const submittedKey = request.get('x-admin-key') || '';
+   if (!safeEqual(submittedKey, configuredKey)) {
+     response.status(401).json({ error: 'Admin key salah.' });
+     return;
+@@ -227,6 +244,10 @@ router.post('/api/campaigns/:slug/donations', requireNeon, (request, response, n
+   let donationSaved = false;
+   try {
+     uploadedFile = request.file;
++    if (!uploadedFile || !await validImageSignature(uploadedFile.path)) {
++      response.status(400).json({ error: 'Bukti transfer harus berupa gambar JPG, PNG, atau WebP yang valid.' });
++      return;
++    }
+     const campaigns = await neonRequest('campaigns', {
+       select: 'id',
+       slug: `eq.${request.params.slug}`,
+@@ -347,6 +368,8 @@ router.get('/api/admin/proof/:file', requireAdmin, (request, response) => {
+     response.sendStatus(404);
+     return;
+   }
++  response.setHeader('Cache-Control', 'no-store');
++  response.setHeader('Content-Disposition', 'inline');
+   response.sendFile(path.join(uploadDirectory, filename), (error) => {
+     if (error && !response.headersSent) response.sendStatus(error.statusCode || 404);
+   });
+diff --git a/public/app.js b/public/app.js
+index 4b004da..29b4898 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -483,12 +483,17 @@
+         document.getElementById('register-button').addEventListener('click',function(){
+           registrationMode=!registrationMode;
+           document.getElementById('register-role-wrap').hidden=!registrationMode;
++          document.getElementById('register-admin-code-wrap').hidden=true;
+           document.getElementById('login-submit').textContent=registrationMode?'Daftar':'Masuk';
+           document.getElementById('register-button').textContent=registrationMode?'Kembali ke login':'Buat akun baru';
+           document.getElementById('login-password').autocomplete=registrationMode?'new-password':'current-password';
+           setStatus(loginStatus,registrationMode?'Kata sandi minimal 10 karakter.':'');
+         });
+ 
++        document.getElementById('register-role').addEventListener('change',function(){
++          document.getElementById('register-admin-code-wrap').hidden=this.value!=='admin';
++        });
++
+         loginForm.addEventListener('submit',async function(event){
+           event.preventDefault();
+           var email=document.getElementById('login-email').value.trim().toLowerCase();
+@@ -499,7 +504,9 @@
+               body:JSON.stringify({
+                 email:email,
+                 password:password,
+-                role:registrationMode?document.getElementById('register-role').value:undefined
++                role:registrationMode?document.getElementById('register-role').value:undefined,
++                adminCode:registrationMode&&document.getElementById('register-role').value==='admin'
++                  ?document.getElementById('register-admin-code').value:undefined
+               })
+             });
+             document.getElementById('login-password').value='';
+@@ -508,6 +515,8 @@
+             document.getElementById('login-submit').textContent='Masuk';
+             document.getElementById('register-button').textContent='Buat akun baru';
+             document.getElementById('register-role-wrap').hidden=true;
++            document.getElementById('register-admin-code-wrap').hidden=true;
++            document.getElementById('register-admin-code').value='';
+             await showAccount(result.user);
+           }catch(error){
+             setStatus(loginStatus,error.message||'Tidak dapat masuk ke server.');
+diff --git a/public/berbagi/app.js b/public/berbagi/app.js
+index 75a6c16..782d68f 100644
+--- a/public/berbagi/app.js
++++ b/public/berbagi/app.js
+@@ -167,12 +167,34 @@ const QAF = (() => {
+       donationsContainer.innerHTML = data.map((donation) => `
+         <div class="card" style="margin-bottom:10px">
+           <b>${esc(donation.name)}</b> · ${rp(donation.amount)} · ${esc(donation.title)} · <i>${donation.status}</i><br>
+-          <a target="_blank" href="/api/admin/proof/${esc(donation.proof)}?key=${encodeURIComponent(keyInput.value)}">Lihat bukti</a>
++          <button type="button" class="proof-button" data-proof="${esc(donation.proof)}">Lihat bukti</button>
+           ${donation.status === 'pending'
+             ? ` <button type="button" onclick="QAF.setDonationStatus(${donation.id}, 'verified')">Verifikasi</button> <button type="button" onclick="QAF.setDonationStatus(${donation.id}, 'rejected')">Tolak</button>`
+             : ''}
+         </div>
+       `).join('');
++      donationsContainer.querySelectorAll('.proof-button').forEach((button) => {
++        button.addEventListener('click', async () => {
++          const proofWindow = window.open('about:blank', '_blank');
++          if (!proofWindow) {
++            alert('Izinkan popup untuk membuka bukti transfer.');
++            return;
++          }
++          proofWindow.opener = null;
++          try {
++            const response = await fetch(`/api/admin/proof/${encodeURIComponent(button.dataset.proof)}`, {
++              headers: { 'x-admin-key': keyInput.value }
++            });
++            if (!response.ok) throw new Error('Bukti transfer tidak dapat dibuka.');
++            const objectUrl = URL.createObjectURL(await response.blob());
++            proofWindow.location.href = objectUrl;
++            setTimeout(() => URL.revokeObjectURL(objectUrl), 60 * 1000);
++          } catch (error) {
++            proofWindow.close();
++            alert(error.message || 'Bukti transfer tidak dapat dibuka.');
++          }
++        });
++      });
+     }
+ 
+     window.QAF = window.QAF || {};
+diff --git a/public/login.html b/public/login.html
+index 0c96dba..09f7567 100644
+--- a/public/login.html
++++ b/public/login.html
+@@ -53,11 +53,13 @@
+               <label for="register-role">Daftar sebagai</label>
+               <select id="register-role" name="role">
+                 <option value="participant">Participant</option>
+-                <option value="pengurus_umum">Pengurus umum</option>
+-                <option value="ketua_divisi">Ketua divisi</option>
+                 <option value="admin">Admin</option>
+               </select>
+             </div>
++            <div id="register-admin-code-wrap" hidden>
++              <label for="register-admin-code">Kode pendaftaran Admin</label>
++              <input id="register-admin-code" name="adminCode" type="password" autocomplete="off">
++            </div>
+             <div class="account-actions">
+               <button id="login-submit" class="btn" type="submit">Masuk</button>
+               <button id="register-button" class="btn secondary" type="button">Buat akun baru</button>
+diff --git a/server.js b/server.js
+index ee04ea7..c4fcf7b 100644
+--- a/server.js
++++ b/server.js
+@@ -176,6 +176,12 @@ function normalizeEmail(value) {
+   return typeof value === 'string' ? value.trim().toLowerCase() : '';
+ }
+ 
++function safeEqual(first, second) {
++  const firstBuffer = Buffer.from(typeof first === 'string' ? first : '');
++  const secondBuffer = Buffer.from(typeof second === 'string' ? second : '');
++  return firstBuffer.length === secondBuffer.length && crypto.timingSafeEqual(firstBuffer, secondBuffer);
++}
++
+ function validEmail(email) {
+   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+ }
+@@ -232,6 +238,12 @@ function issueSession(response, userId) {
+   response.setHeader('Set-Cookie', cookieHeader(token, sessionDuration / 1000));
+ }
+ 
++function invalidateUserSessions(userId) {
++  for (const [key, session] of sessions) {
++    if (session.user === userId) sessions.delete(key);
++  }
++}
++
+ function takeLoginAttempt(request) {
+   const ip = request.socket.remoteAddress || 'unknown';
+   const current = loginAttempts.get(ip);
+@@ -250,17 +262,18 @@ async function api(request, response, pathname) {
+     const email = normalizeEmail(body.email);
+     const password = typeof body.password === 'string' ? body.password : '';
+     const requestedRole = typeof body.role === 'string' ? body.role : 'participant';
+-    const roleMap = {
+-      participant: 'participant',
+-      pengurus_umum: 'pengurus_umum',
+-      pengurus: 'pengurus_umum',
+-      ketua_divisi: 'ketua_divisi',
+-      admin: 'admin'
+-    };
+-    const role = roleMap[requestedRole] || 'participant';
+-    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(normalizeEmail).filter(Boolean);
+-    if (role === 'admin' && !adminEmails.includes(email)) {
+-      return sendJson(response, 403, { error: 'Pendaftaran Admin membutuhkan konfirmasi dan email yang terdaftar pada ADMIN_EMAILS.' });
++    let role = 'participant';
++    if (requestedRole === 'admin') {
++      const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(normalizeEmail).filter(Boolean);
++      const configuredCode = process.env.ADMIN_SIGNUP_CODE || '';
++      const submittedCode = typeof body.adminCode === 'string' ? body.adminCode : '';
++      if (!adminEmails.includes(email)) {
++        return sendJson(response, 403, { error: 'Pendaftaran Admin membutuhkan email yang terdaftar pada ADMIN_EMAILS.' });
++      }
++      if (!configuredCode || !safeEqual(submittedCode, configuredCode)) {
++        return sendJson(response, 403, { error: 'Kode pendaftaran Admin salah.' });
++      }
++      role = 'admin';
+     }
+     if (!validEmail(email)) return sendJson(response, 400, { error: 'Masukkan alamat email yang valid.' });
+     if (Buffer.byteLength(password, 'utf8') < 10 || Buffer.byteLength(password, 'utf8') > 128) {
+@@ -509,6 +522,7 @@ async function api(request, response, pathname) {
+       updated = publicUser(target);
+     });
+     if (!updated) return sendJson(response, 404, { error: 'Pengguna tidak ditemukan.' });
++    if (body.status === 'blocked') invalidateUserSessions(targetId);
+     return sendJson(response, 200, { user: updated });
+   }
+ 
