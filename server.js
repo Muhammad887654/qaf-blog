@@ -176,6 +176,12 @@ function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+function safeEqual(first, second) {
+  const firstBuffer = Buffer.from(typeof first === 'string' ? first : '');
+  const secondBuffer = Buffer.from(typeof second === 'string' ? second : '');
+  return firstBuffer.length === secondBuffer.length && crypto.timingSafeEqual(firstBuffer, secondBuffer);
+}
+
 function validEmail(email) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
@@ -232,6 +238,12 @@ function issueSession(response, userId) {
   response.setHeader('Set-Cookie', cookieHeader(token, sessionDuration / 1000));
 }
 
+function invalidateUserSessions(userId) {
+  for (const [key, session] of sessions) {
+    if (session.user === userId) sessions.delete(key);
+  }
+}
+
 function takeLoginAttempt(request) {
   const ip = request.socket.remoteAddress || 'unknown';
   const current = loginAttempts.get(ip);
@@ -250,17 +262,18 @@ async function api(request, response, pathname) {
     const email = normalizeEmail(body.email);
     const password = typeof body.password === 'string' ? body.password : '';
     const requestedRole = typeof body.role === 'string' ? body.role : 'participant';
-    const roleMap = {
-      participant: 'participant',
-      pengurus_umum: 'pengurus_umum',
-      pengurus: 'pengurus_umum',
-      ketua_divisi: 'ketua_divisi',
-      admin: 'admin'
-    };
-    const role = roleMap[requestedRole] || 'participant';
-    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(normalizeEmail).filter(Boolean);
-    if (role === 'admin' && !adminEmails.includes(email)) {
-      return sendJson(response, 403, { error: 'Pendaftaran Admin membutuhkan konfirmasi dan email yang terdaftar pada ADMIN_EMAILS.' });
+    let role = 'participant';
+    if (requestedRole === 'admin') {
+      const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(normalizeEmail).filter(Boolean);
+      const configuredCode = process.env.ADMIN_SIGNUP_CODE || '';
+      const submittedCode = typeof body.adminCode === 'string' ? body.adminCode : '';
+      if (!adminEmails.includes(email)) {
+        return sendJson(response, 403, { error: 'Pendaftaran Admin membutuhkan email yang terdaftar pada ADMIN_EMAILS.' });
+      }
+      if (!configuredCode || !safeEqual(submittedCode, configuredCode)) {
+        return sendJson(response, 403, { error: 'Kode pendaftaran Admin salah.' });
+      }
+      role = 'admin';
     }
     if (!validEmail(email)) return sendJson(response, 400, { error: 'Masukkan alamat email yang valid.' });
     if (Buffer.byteLength(password, 'utf8') < 10 || Buffer.byteLength(password, 'utf8') > 128) {
@@ -509,6 +522,7 @@ async function api(request, response, pathname) {
       updated = publicUser(target);
     });
     if (!updated) return sendJson(response, 404, { error: 'Pengguna tidak ditemukan.' });
+    if (body.status === 'blocked') invalidateUserSessions(targetId);
     return sendJson(response, 200, { user: updated });
   }
 

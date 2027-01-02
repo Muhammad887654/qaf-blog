@@ -111,6 +111,23 @@ function safeEqual(first, second) {
   return firstBuffer.length === secondBuffer.length && crypto.timingSafeEqual(firstBuffer, secondBuffer);
 }
 
+async function validImageSignature(filePath) {
+  const handle = await fs.open(filePath, 'r');
+  try {
+    const buffer = Buffer.alloc(12);
+    const result = await handle.read(buffer, 0, buffer.length, 0);
+    const bytes = buffer.subarray(0, result.bytesRead);
+    const png = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    const jpeg = bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+    const webp = bytes.length >= 12 &&
+      bytes.toString('ascii', 0, 4) === 'RIFF' &&
+      bytes.toString('ascii', 8, 12) === 'WEBP';
+    return png || jpeg || webp;
+  } finally {
+    await handle.close();
+  }
+}
+
 function requireAdmin(request, response, next) {
   const configuredKey = process.env.ADMIN_KEY;
   if (!configuredKey) {
@@ -118,7 +135,7 @@ function requireAdmin(request, response, next) {
     return;
   }
 
-  const submittedKey = request.get('x-admin-key') || request.query.key || '';
+  const submittedKey = request.get('x-admin-key') || '';
   if (!safeEqual(submittedKey, configuredKey)) {
     response.status(401).json({ error: 'Admin key salah.' });
     return;
@@ -227,6 +244,10 @@ router.post('/api/campaigns/:slug/donations', requireNeon, (request, response, n
   let donationSaved = false;
   try {
     uploadedFile = request.file;
+    if (!uploadedFile || !await validImageSignature(uploadedFile.path)) {
+      response.status(400).json({ error: 'Bukti transfer harus berupa gambar JPG, PNG, atau WebP yang valid.' });
+      return;
+    }
     const campaigns = await neonRequest('campaigns', {
       select: 'id',
       slug: `eq.${request.params.slug}`,
@@ -347,6 +368,8 @@ router.get('/api/admin/proof/:file', requireAdmin, (request, response) => {
     response.sendStatus(404);
     return;
   }
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('Content-Disposition', 'inline');
   response.sendFile(path.join(uploadDirectory, filename), (error) => {
     if (error && !response.headersSent) response.sendStatus(error.statusCode || 404);
   });

@@ -483,10 +483,15 @@
         document.getElementById('register-button').addEventListener('click',function(){
           registrationMode=!registrationMode;
           document.getElementById('register-role-wrap').hidden=!registrationMode;
+          document.getElementById('register-admin-code-wrap').hidden=true;
           document.getElementById('login-submit').textContent=registrationMode?'Daftar':'Masuk';
           document.getElementById('register-button').textContent=registrationMode?'Kembali ke login':'Buat akun baru';
           document.getElementById('login-password').autocomplete=registrationMode?'new-password':'current-password';
           setStatus(loginStatus,registrationMode?'Kata sandi minimal 10 karakter.':'');
+        });
+
+        document.getElementById('register-role').addEventListener('change',function(){
+          document.getElementById('register-admin-code-wrap').hidden=this.value!=='admin';
         });
 
         loginForm.addEventListener('submit',async function(event){
@@ -499,7 +504,9 @@
               body:JSON.stringify({
                 email:email,
                 password:password,
-                role:registrationMode?document.getElementById('register-role').value:undefined
+                role:registrationMode?document.getElementById('register-role').value:undefined,
+                adminCode:registrationMode&&document.getElementById('register-role').value==='admin'
+                  ?document.getElementById('register-admin-code').value:undefined
               })
             });
             document.getElementById('login-password').value='';
@@ -508,6 +515,8 @@
             document.getElementById('login-submit').textContent='Masuk';
             document.getElementById('register-button').textContent='Buat akun baru';
             document.getElementById('register-role-wrap').hidden=true;
+            document.getElementById('register-admin-code-wrap').hidden=true;
+            document.getElementById('register-admin-code').value='';
             await showAccount(result.user);
           }catch(error){
             setStatus(loginStatus,error.message||'Tidak dapat masuk ke server.');
