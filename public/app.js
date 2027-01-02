@@ -323,8 +323,7 @@
             '<div>'+
               '<p class="workspace-kicker">MIND MAP QAF</p>'+
               '<h4>Peta arah gerakan</h4>'+
-              '<p>Buka desain mind map Canva untuk melihat hubungan visi, misi, dan arah pengembangan QAF.</p>'+
-              '<a class="btn secondary" href="https://canva.link/k5pbyr0igz2rb8z" target="_blank" rel="noopener noreferrer">Buka mind map Canva</a>'+
+              '<p>Mind map QAF memvisualisasikan hubungan visi, misi, dan arah pengembangan gerakan.</p>'+
             '</div>'+
           '</article>';
 
