@@ -40,6 +40,7 @@ const publicFiles = new Map([
   ['/icons/qaf-512.png', 'icons/qaf-512.png'],
   ['/styles.css', 'styles.css'],
   ['/app.js', 'app.js'],
+  ['/mind-map-qaf.png', 'mind-map-qaf.png'],
   ['/berbagi', 'berbagi/index.html'],
   ['/berbagi/', 'berbagi/index.html'],
   ['/berbagi/index.html', 'berbagi/index.html'],

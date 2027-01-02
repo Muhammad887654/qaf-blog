@@ -318,13 +318,23 @@
           var content=document.getElementById('workspace-content');
           content.replaceChildren();
 
+          var mindMapCard='<article class="workspace-card mind-map-card">'+
+            '<img class="mind-map-preview" src="/mind-map-qaf.png" alt="Mind map Qalbu Action Forum">'+
+            '<div>'+
+              '<p class="workspace-kicker">MIND MAP QAF</p>'+
+              '<h4>Peta arah gerakan</h4>'+
+              '<p>Buka desain mind map Canva untuk melihat hubungan visi, misi, dan arah pengembangan QAF.</p>'+
+              '<a class="btn secondary" href="https://canva.link/k5pbyr0igz2rb8z" target="_blank" rel="noopener noreferrer">Buka mind map Canva</a>'+
+            '</div>'+
+          '</article>';
+
           if(role==='participant'){
-            content.innerHTML='<p class="workspace-empty">Gunakan formulir tulisan di atas untuk menuangkan tulisan dan postingan Anda.</p>';
+            content.innerHTML=mindMapCard+'<p class="workspace-empty">Gunakan formulir tulisan di atas untuk menuangkan tulisan dan postingan Anda.</p>';
             return;
           }
 
           var programAllowed=['pengurus_umum','ketua_divisi','admin'].includes(role);
-          var html='';
+          var html=mindMapCard;
           if(programAllowed){
             html+='<form id="program-form" class="account-form workspace-form">'+
               '<h4>Buat usulan/rancangan program</h4>'+
